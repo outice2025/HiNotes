@@ -117,7 +117,7 @@ object EditorChecks {
 
         // The platform's own back handling, and why the graph takes it away from the host. A
         // predictive back gesture drives the pop transition with the finger and then animates only
-        // the fraction of the 300ms that is left, so a return is quicker than the push it should
+        // the fraction of the 440ms that is left, so a return is quicker than the push it should
         // mirror. The graph's own handler answers the system's back with the same guarded pop the
         // header buttons use, for every page that has no handler of its own; the editor keeps its
         // own, and the first page keeps the system's back, which is what closes the app.
@@ -914,11 +914,17 @@ object EditorChecks {
             "a glyph that snaps between pin and unpin is a jump under the finger",
         )
         check(
-            "every fade on the home page runs at one rate",
+            "the mode controls on the home page share one fade rate",
             home.contains("private const val HomeFadeMillis = 200") &&
-                Regex("tween\\(HomeFadeMillis\\)").findAll(home).count() >= 6 &&
+                Regex("tween\\(HomeFadeMillis\\)").findAll(home).count() >= 4 &&
                 home.contains("actionFadeMillis = HomeFadeMillis"),
-            "an illustration and a control fading at different speeds read as two unrelated motions",
+            "the controls around the action must not fade at speeds of their own",
+        )
+        check(
+            "the empty page picture is allowed a slower arrival",
+            home.contains("private const val EmptyStateFadeMillis = 400") &&
+                Regex("tween\\(EmptyStateFadeMillis\\)").findAll(home).count() == 2,
+            "the picture is the anchor of the empty page, not another control",
         )
         val card = code("app/src/main/java/com/hiapps/hinotes/ui/components/CommonComponents.kt")
         check(

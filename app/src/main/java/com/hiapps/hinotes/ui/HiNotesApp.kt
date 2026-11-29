@@ -1,11 +1,13 @@
 package com.hiapps.hinotes.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
@@ -19,7 +21,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -59,12 +65,12 @@ object Routes {
 }
 
 /** The one page transition. A page always moves on this clock, in either direction. */
-private const val TRANSITION_MS = 300
+private const val TRANSITION_MS = 440
 
 /**
  * Room left after a transition before its guard lets go.
  *
- * The guard is armed by the transition itself (see `armGuard`), so the slide may still need this
+ * The guard is armed by the transition itself (see `armGuard`), so the movement may still need this
  * room for its first frame; without it the flag could drop on the movement's last frame, and a
  * return that waited for the movement would catch its tail.
  */
@@ -79,11 +85,14 @@ private const val SETTLE_MS = 32
  */
 private const val GUARD_FALLBACK_MS = 2_000L
 
-/** How far the page underneath drifts while the page above it covers it. */
-private const val PARALLAX_DIVISOR = 4
+/** How far each page travels along the shared axis while the other replaces it. */
+private val SharedAxisDistance = 30.dp
 
-/** Material 3's standard easing, the curve the platform's own page changes use. */
-private val StandardEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+/** Material's fade-through point: the leaving page is gone, the arriving one has not started. */
+private const val FADE_THROUGH_THRESHOLD = 0.35f
+
+/** Material's emphasized easing, the curve Shared Axis X uses. */
+private val EmphasizedEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 /**
  * The single animation spec all four transitions share.
@@ -91,34 +100,45 @@ private val StandardEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
  * One spec is what keeps a return from ever looking quicker than the push it mirrors: a page that
  * moved on a different curve or a different length would visibly outrun the one it is paired with.
  */
-private val SlideSpec = tween<IntOffset>(durationMillis = TRANSITION_MS, easing = StandardEasing)
+private val SharedAxisSlide =
+    tween<IntOffset>(durationMillis = TRANSITION_MS, easing = EmphasizedEasing)
 
 /**
- * The page transition itself, which is a slide in both directions and nothing else.
+ * The two halves of Material's fade-through, both measured on [TRANSITION_MS].
  *
- * A moving page is always fully opaque, so two pages can never show through each other: there is no
- * fade to make one out of two halves, and no point in the motion where the screen changes by
- * itself. Forward, the arriving page sweeps in from the right edge at full width while the page
- * underneath drifts a quarter width to the left, mostly hidden under it; back is that same motion
- * played in reverse, the page underneath drifting back in from the left while the page on top
- * slides the full width off to the right.
+ * The leaving page is opaque only for the first 35% of the movement; the arriving page stays
+ * invisible for that same 35% and fades in over the rest. That is what lets the two pages trade
+ * places without ever reading as one doubled image, even though their paths overlap.
+ *
+ * The alpha ramp is linear: only the travel uses the emphasized curve, while the fade is the
+ * straight threshold-to-threshold ramp the reference provider draws.
  */
+private val FadeThroughOut = tween<Float>(
+    durationMillis = (TRANSITION_MS * FADE_THROUGH_THRESHOLD).toInt(),
+    easing = LinearEasing,
+)
 
-/** A pushed page arrives from the right edge, covering the page underneath. */
-private fun AnimatedContentTransitionScope<*>.pushEnter(): EnterTransition =
-    slideInHorizontally(animationSpec = SlideSpec, initialOffsetX = { it })
+private val FadeThroughIn = tween<Float>(
+    durationMillis = (TRANSITION_MS * (1f - FADE_THROUGH_THRESHOLD)).toInt(),
+    delayMillis = (TRANSITION_MS * FADE_THROUGH_THRESHOLD).toInt(),
+    easing = LinearEasing,
+)
 
-/** The page being covered drifts a quarter width left; the arriving page hides the rest. */
-private fun AnimatedContentTransitionScope<*>.pushExit(): ExitTransition =
-    slideOutHorizontally(animationSpec = SlideSpec, targetOffsetX = { -it / PARALLAX_DIVISOR })
+/**
+ * A page arriving along the shared axis.
+ *
+ * Both pages move together: the arriving one starts [offsetPx] to the side and settles at its
+ * resting place, while the page it replaces travels the same distance the other way. The distance
+ * is small on purpose; the fade is what carries the page change, not a full-width sweep.
+ */
+private fun sharedAxisEnter(offsetPx: Int): EnterTransition =
+    slideInHorizontally(animationSpec = SharedAxisSlide, initialOffsetX = { offsetPx }) +
+        fadeIn(animationSpec = FadeThroughIn)
 
-/** The page underneath drifts back in from the left, mirroring [pushExit]. */
-private fun AnimatedContentTransitionScope<*>.popEnter(): EnterTransition =
-    slideInHorizontally(animationSpec = SlideSpec, initialOffsetX = { -it / PARALLAX_DIVISOR })
-
-/** The dismissed page slides the full width off to the right, opaque until it is gone. */
-private fun AnimatedContentTransitionScope<*>.popExit(): ExitTransition =
-    slideOutHorizontally(animationSpec = SlideSpec, targetOffsetX = { it })
+/** A page leaving along the same axis, in the direction opposite to the page arriving. */
+private fun sharedAxisExit(offsetPx: Int): ExitTransition =
+    slideOutHorizontally(animationSpec = SharedAxisSlide, targetOffsetX = { offsetPx }) +
+        fadeOut(animationSpec = FadeThroughOut)
 
 /**
  * The app's navigation host.
@@ -142,7 +162,7 @@ fun HiNotesApp(
     startNoteId: String? = null,
     onStartNoteShown: () -> Unit = {},
 ) {
-    // The page change is announced here before the slide that follows it is drawn: this state
+    // The page change is announced here before the movement that follows it is drawn: this state
     // holds the entry that has just become current. Both guards below are armed from this moment,
     // because a page that is slow to compose can take longer than a frame to appear, and a clock
     // started at the tap would run out while its arrival is still on screen.
@@ -166,7 +186,7 @@ fun HiNotesApp(
      * The clock starts when the transition itself starts, not when the tap or the page change
      * happens: a page that is slow to compose can take longer than a transition to appear, and a
      * clock begun at the page change ran out while the arrival was still on screen. A return then
-     * started the opposite slide on top of a push that was still playing, and the two transitions
+     * started the opposite movement on top of a push that was still playing, and the two transitions
      * drawn over each other read as no animation at all. Every transition lambda calls this, so
      * whichever way a page moves, its guard covers exactly that movement.
      */
@@ -195,7 +215,7 @@ fun HiNotesApp(
      * longer in the back stack, so that pop would take the page *underneath* out instead, and the
      * animation the user is watching would be replaced by one for a page they never asked to
      * leave. A press that arrives while the current page is still arriving is kept for after it:
-     * popping then would start the opposite slide on top of the push that is still playing, and
+     * popping then would start the opposite movement on top of the push that is still playing, and
      * the two transitions drawn over each other read as no animation at all. A pop with nothing
      * under it has nothing to animate and would leave an empty host; the system's own back still
      * closes the app from the first page.
@@ -216,7 +236,7 @@ fun HiNotesApp(
     }
 
     // A return that waited for the page to arrive is played now, through the same guarded pop as
-    // every other way out, so it is the normal return animation and not a second slide laid over
+    // every other way out, so it is the normal return animation and not a second movement laid over
     // the push that is already running.
     LaunchedEffect(pendingBack, pushing) {
         if (pendingBack && !pushing) {
@@ -262,12 +282,20 @@ fun HiNotesApp(
         onStartNoteShown()
     }
 
+    // The axis points the way the language reads: toward the end edge on the way in, toward the
+    // start edge on the way out. Compose's slide offsets are absolute, so the sign is decided here.
+    val layoutDirection = LocalLayoutDirection.current
+    val axisDistance = with(LocalDensity.current) {
+        val distance = SharedAxisDistance.roundToPx()
+        if (layoutDirection == LayoutDirection.Rtl) -distance else distance
+    }
+
     NavHost(
         navController = navController,
         startDestination = Routes.HOME,
-        // While a page moves, the area it has not covered yet is briefly visible. Painting the
-        // nav host with the theme's surface colour means that shows the app background rather
-        // than the window's black.
+        // Shared Axis fades one page through the other, so for a moment neither is fully opaque.
+        // Painting the nav host with the theme's surface colour keeps that moment on the app
+        // background rather than the window's black.
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface),
@@ -276,19 +304,19 @@ fun HiNotesApp(
         // the guard.
         enterTransition = {
             armGuard()
-            pushEnter()
+            sharedAxisEnter(axisDistance)
         },
         exitTransition = {
             armGuard()
-            pushExit()
+            sharedAxisExit(-axisDistance)
         },
         popEnterTransition = {
             armGuard()
-            popEnter()
+            sharedAxisEnter(-axisDistance)
         },
         popExitTransition = {
             armGuard()
-            popExit()
+            sharedAxisExit(axisDistance)
         },
     ) {
         composable(Routes.HOME) {

@@ -156,9 +156,7 @@
     <string name="unlock_remove_confirm_message">The unlock password will be removed, and the app will stop asking for it. This cannot be undone.</string>
     <string name="unlock_current_password">Current password</string>
     <string name="unlock_new_password">New password</string>
-    <string name="unlock_confirm_password">Repeat password</string>
     <string name="unlock_password_error_short">Use at least 4 characters</string>
-    <string name="unlock_password_error_mismatch">Passwords do not match</string>
     <string name="unlock_password_error_wrong">Wrong password</string>
     <string name="unlock_password_set">Password set</string>
     <string name="unlock_no_password_warning">Set a password to enable biometrics</string>

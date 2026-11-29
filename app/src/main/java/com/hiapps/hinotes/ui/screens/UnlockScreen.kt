@@ -211,11 +211,9 @@ private fun PasswordDialog(
 ) {
     var current by remember { mutableStateOf("") }
     var next by remember { mutableStateOf("") }
-    var confirm by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
     val shortError = stringResource(R.string.unlock_password_error_short)
-    val mismatchError = stringResource(R.string.unlock_password_error_mismatch)
     val wrongError = stringResource(R.string.unlock_password_error_wrong)
 
     AlertDialog(
@@ -266,22 +264,6 @@ private fun PasswordDialog(
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password,
-                        imeAction = ImeAction.Next,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = confirm,
-                    onValueChange = {
-                        confirm = it
-                        error = null
-                    },
-                    label = { Text(stringResource(R.string.unlock_confirm_password)) },
-                    singleLine = true,
-                    isError = error != null,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Password,
                         imeAction = ImeAction.Done,
                     ),
                     modifier = Modifier.fillMaxWidth(),
@@ -301,7 +283,6 @@ private fun PasswordDialog(
                     error = when {
                         isChange && !verify(current) -> wrongError
                         next.length < MIN_PASSWORD_LENGTH -> shortError
-                        next != confirm -> mismatchError
                         else -> null
                     }
                     if (error == null) onSubmit(next)

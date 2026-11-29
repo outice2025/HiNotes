@@ -129,43 +129,61 @@ object DocumentPickChecks {
     /**
      * The screen transition.
      *
-     * Both directions are one slide on one clock: the arriving page covers the full width while the
-     * page underneath drifts a quarter of the way, and a return is that same motion in reverse. A
-     * moving page stays opaque so it can never blend with the page it is covering - a fade is the
-     * afterimage this was reported as. The four transitions must also keep sharing one spec, because
-     * a page that moved on a spec of its own would visibly outrun the page it is paired with.
+     * Material Shared Axis X: both pages travel 30dp in the same direction on one 440ms clock,
+     * while the leaving page fades out over the first 35% and the arriving page fades in over the
+     * remaining 65%. A return is that same pair mirrored. The four transitions must also keep
+     * sharing one spec, because a page that moved on a spec of its own would visibly outrun the
+     * page it is paired with.
      */
     private fun transitions() {
         println("screen transitions")
 
         val app = code("app/src/main/java/com/hiapps/hinotes/ui/HiNotesApp.kt")
 
-        check("there is one duration for every transition", app.contains("TRANSITION_MS = 300"))
+        check("there is one duration for every transition", app.contains("TRANSITION_MS = 440"))
+        check("the shared axis travels 30dp", app.contains("SharedAxisDistance = 30.dp"))
+        check("the fade changes hands at 35%", app.contains("FADE_THROUGH_THRESHOLD = 0.35f"))
         check(
             "a transition never invents a duration of its own",
             app.contains("durationMillis = TRANSITION_MS"),
         )
         check(
-            "every transition shares the one spec",
-            Regex("animationSpec = SlideSpec").findAll(app).count() == 4,
+            "both directions share the one slide spec",
+            Regex("animationSpec = SharedAxisSlide").findAll(app).count() == 2,
             "a second spec would let the two directions drift apart",
         )
         check(
-            "the shared spec is the standard curve",
+            "the shared spec is the emphasized curve",
             app.contains("CubicBezierEasing(0.2f, 0f, 0f, 1f)"),
         )
-        check("the push covers from the right edge", app.contains("initialOffsetX = { it }"))
         check(
-            "the page underneath drifts a quarter width left",
-            app.contains("targetOffsetX = { -it / PARALLAX_DIVISOR }"),
+            "the arriving page fades in after the threshold",
+            app.contains("fadeIn(animationSpec = FadeThroughIn)"),
         )
         check(
-            "the page underneath drifts back in on a return",
-            app.contains("initialOffsetX = { -it / PARALLAX_DIVISOR }"),
+            "the leaving page fades out before it",
+            app.contains("fadeOut(animationSpec = FadeThroughOut)"),
         )
-        check("the dismissed page travels the full width", app.contains("targetOffsetX = { it })"))
-        check("the parallax stays a quarter", app.contains("PARALLAX_DIVISOR = 4"))
-        check("nothing fades", !app.contains("fadeIn") && !app.contains("fadeOut"))
+        check(
+            "the fade is a straight threshold-to-threshold ramp",
+            Regex("easing = LinearEasing").findAll(app).count() == 2,
+            "only the travel should use the emphasized curve",
+        )
+        check(
+            "the fade-in waits for the threshold",
+            app.contains("delayMillis = (TRANSITION_MS * FADE_THROUGH_THRESHOLD).toInt()"),
+        )
+        check(
+            "the four transitions mirror each other",
+            app.contains("sharedAxisEnter(axisDistance)") &&
+                app.contains("sharedAxisExit(-axisDistance)") &&
+                app.contains("sharedAxisEnter(-axisDistance)") &&
+                app.contains("sharedAxisExit(axisDistance)"),
+        )
+        check(
+            "no page sweeps the full width",
+            !app.contains("PARALLAX_DIVISOR") && !app.contains("initialOffsetX = { it }"),
+        )
     }
 
     /**

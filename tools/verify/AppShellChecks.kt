@@ -137,7 +137,7 @@ object AppShellChecks {
             "the empty page fades in rather than snapping on",
             home.contains("MutableTransitionState(emptyPageShown)") &&
                 home.contains("visibleState = emptyState") &&
-                home.contains("fadeIn(tween(HomeFadeMillis))"),
+                home.contains("fadeIn(tween(EmptyStateFadeMillis))"),
             "the picture arrives when the last note leaves, not while a page is being left",
         )
         check(
@@ -181,13 +181,13 @@ object AppShellChecks {
 
         val gradle = code("app/build.gradle.kts")
         check(
-            "the release package is version 1.1.7",
-            gradle.contains("val appVersionName = \"1.1.7\""),
+            "the test package is version 1.1.8",
+            gradle.contains("val appVersionName = \"1.1.8\""),
             "the checks below were revised for this release",
         )
         check(
-            "the release package is versionCode 28",
-            gradle.contains("val appVersionCode = 28"),
+            "the test package is versionCode 29",
+            gradle.contains("val appVersionCode = 29"),
             "a package with the same code cannot replace the one testers installed",
         )
         check(

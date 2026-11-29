@@ -99,8 +99,14 @@ private val HeaderInset = HomeGutter + 12.dp + 3.82.dp
 private const val PinnedLabelKey = "home-pinned-label"
 private const val OtherLabelKey = "home-other-label"
 
-/** One rate for every fade on the home page: the empty state and the mode controls must not differ. */
+/** The rate shared by the mode controls and the action glyph. */
 private const val HomeFadeMillis = 200
+
+/**
+ * The empty page's picture is the anchor of an otherwise blank page, so it is allowed to arrive
+ * more slowly than the controls around it.
+ */
+private const val EmptyStateFadeMillis = 400
 
 /** What one item of the note grid is spaced from the next by, in either direction. */
 private val HomeItemGap = 8.dp
@@ -381,8 +387,8 @@ fun HomeScreen(
                     },
                     onClear = { viewModel.setQuery("") },
                     clearContentDescription = stringResource(R.string.home_clear_search),
-                    // Every fade on this page shares one rate, so the button's glyph changes at
-                    // the speed the mode controls and the empty state arrive.
+                    // The mode controls share one rate, so the button's glyph changes at the
+                    // speed the controls around it arrive.
                     actionFadeMillis = HomeFadeMillis,
                 )
             }
@@ -410,8 +416,8 @@ fun HomeScreen(
                     }
                     androidx.compose.animation.AnimatedVisibility(
                         visibleState = emptyState,
-                        enter = fadeIn(tween(HomeFadeMillis)),
-                        exit = fadeOut(tween(HomeFadeMillis)),
+                        enter = fadeIn(tween(EmptyStateFadeMillis)),
+                        exit = fadeOut(tween(EmptyStateFadeMillis)),
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             EmptyNotesIllustration(

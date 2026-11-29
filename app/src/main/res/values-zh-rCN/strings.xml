@@ -156,9 +156,7 @@
     <string name="unlock_remove_confirm_message">解锁密码将被移除，应用不再要求输入密码。此操作无法撤销。</string>
     <string name="unlock_current_password">当前密码</string>
     <string name="unlock_new_password">新密码</string>
-    <string name="unlock_confirm_password">重复密码</string>
     <string name="unlock_password_error_short">至少需要 4 个字符</string>
-    <string name="unlock_password_error_mismatch">两次输入的密码不一致</string>
     <string name="unlock_password_error_wrong">密码错误</string>
     <string name="unlock_password_set">密码已设置</string>
     <string name="unlock_no_password_warning">请设置密码以启用生物识别</string>
