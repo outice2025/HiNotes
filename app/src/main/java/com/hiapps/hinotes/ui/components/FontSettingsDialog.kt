@@ -3,14 +3,9 @@ package com.hiapps.hinotes.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -18,7 +13,6 @@ import androidx.compose.ui.unit.dp
 import com.hiapps.hinotes.R
 import com.hiapps.hinotes.ui.theme.AppFontScale
 import com.hiapps.hinotes.ui.theme.AppFontWeight
-import com.hiapps.hinotes.ui.theme.HiNotesCorners
 
 /**
  * The font dialog opened from the Appearance and Editor settings rows.
@@ -50,39 +44,34 @@ fun FontSettingsDialog(
     onWeightChange: (AppFontWeight) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title, style = MaterialTheme.typography.headlineSmall) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                LevelSlider(
-                    levels = AppFontScale.entries,
-                    selected = scale.ordinal,
-                    label = { stringResource(it.labelRes) },
-                    onSelect = { onScaleChange(AppFontScale.entries[it]) },
-                    title = sizeTitle,
-                )
+    PickerDialog(
+        title = title,
+        onDismiss = onDismiss,
+        confirmLabel = stringResource(R.string.common_ok),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            LevelSlider(
+                levels = AppFontScale.entries,
+                selected = scale.ordinal,
+                label = { stringResource(it.labelRes) },
+                onSelect = { onScaleChange(AppFontScale.entries[it]) },
+                title = sizeTitle,
+            )
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                LevelSlider(
-                    levels = AppFontWeight.entries,
-                    selected = weight.ordinal,
-                    label = { stringResource(it.labelRes) },
-                    onSelect = { onWeightChange(AppFontWeight.entries[it]) },
-                    title = weightTitle,
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_ok)) }
-        },
-        shape = RoundedCornerShape(HiNotesCorners.Dialog),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    )
+            LevelSlider(
+                levels = AppFontWeight.entries,
+                selected = weight.ordinal,
+                label = { stringResource(it.labelRes) },
+                onSelect = { onWeightChange(AppFontWeight.entries[it]) },
+                title = weightTitle,
+            )
+        }
+    }
 }

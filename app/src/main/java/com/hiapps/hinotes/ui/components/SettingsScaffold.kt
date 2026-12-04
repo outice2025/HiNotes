@@ -202,12 +202,19 @@ private fun TopBar(
     val progress = scrollProgress(scrollState)
     val barAlpha = (progress * 1.4f - 0.4f).coerceIn(0f, 1f)
     val nameAlpha = (progress * 2f - 1f).coerceIn(0f, 1f)
+    // The colour has to start at the frame's top edge. Drawn on the offset row it began BarDrop
+    // lower, and the heading scrolling behind the bar showed through that strip as a cut line.
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(BarHeight + BarDrop)
+            .background(color = color.copy(alpha = barAlpha)),
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(BarHeight)
             .offset(y = BarDrop)
-            .background(color = color.copy(alpha = barAlpha))
             // The button's own margin above it belongs to the row, so the button and the name are
             // centred in the same 44dp and cannot sit a couple of dp apart.
             .padding(top = BackButtonTop),

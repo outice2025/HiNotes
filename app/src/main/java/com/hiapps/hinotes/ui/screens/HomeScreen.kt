@@ -50,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -107,6 +108,13 @@ private const val HomeFadeMillis = 200
  * more slowly than the controls around it.
  */
 private const val EmptyStateFadeMillis = 400
+
+/** The illustration and the room under the empty page, at portrait height and in landscape. */
+private val EmptyIllustrationSize = 150.dp
+private val EmptyIllustrationCompactSize = 120.dp
+private val EmptyStateBottomInset = 152.dp
+private val EmptyStateCompactBottomInset = 24.dp
+private const val CompactHeightDp = 480
 
 /** What one item of the note grid is spaced from the next by, in either direction. */
 private val HomeItemGap = 8.dp
@@ -394,13 +402,23 @@ fun HomeScreen(
             }
 
             if (notes.isEmpty()) {
+                // Landscape is roughly a third as tall as portrait. At the portrait inset the
+                // picture and hint would be centred in a space shorter than the picture itself,
+                // so they would be cut off at both ends; the compact pair fits the same frame.
+                val compact = LocalConfiguration.current.screenHeightDp < CompactHeightDp
                 Box(
                     modifier = Modifier
                         // The empty state sits a touch above the true middle: a page reads as
                         // balanced when its content is at the optical centre, and the extra bottom
                         // room also keeps the hint clear of the create button in the corner.
                         .fillMaxSize()
-                        .padding(bottom = 152.dp),
+                        .padding(
+                            bottom = if (compact) {
+                                EmptyStateCompactBottomInset
+                            } else {
+                                EmptyStateBottomInset
+                            },
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     // The picture and its hint arrive with the empty list rather than with a page
@@ -422,7 +440,13 @@ fun HomeScreen(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             EmptyNotesIllustration(
                                 contentDescription = stringResource(R.string.home_empty),
-                                modifier = Modifier.size(150.dp),
+                                modifier = Modifier.size(
+                                    if (compact) {
+                                        EmptyIllustrationCompactSize
+                                    } else {
+                                        EmptyIllustrationSize
+                                    },
+                                ),
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(

@@ -4,13 +4,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
+
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,7 +24,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.shape.RoundedCornerShape
+
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hiapps.hinotes.R
@@ -36,7 +37,7 @@ import com.hiapps.hinotes.ui.components.SettingsScaffold
 import com.hiapps.hinotes.ui.components.SettingsSection
 import com.hiapps.hinotes.ui.components.SwitchRow
 import com.hiapps.hinotes.ui.icons.Symbols
-import com.hiapps.hinotes.ui.theme.HiNotesCorners
+import com.hiapps.hinotes.ui.components.PickerDialog
 
 /** Minimum password length; short enough to be convenient, long enough to be worth hashing. */
 private const val MIN_PASSWORD_LENGTH = 4
@@ -151,9 +152,9 @@ fun UnlockScreen(
             message = stringResource(R.string.unlock_remove_confirm_message),
             confirmLabel = stringResource(R.string.common_delete),
             dismissLabel = stringResource(R.string.common_cancel),
-            // A question rather than a warning, like every other confirmation in the app: the
-            // labels carry the palette's accent colour.
-            style = ConfirmStyle.Accent,
+            // Removing the password leaves the notes open on next launch, so this is a warning
+            // rather than a neutral question: the confirm label takes the error colour.
+            style = ConfirmStyle.Destructive,
             onConfirm = {
                 viewModel.lockStore.clear()
                 viewModel.updateSettings { setBiometricFace(false) }
@@ -216,83 +217,71 @@ private fun PasswordDialog(
     val shortError = stringResource(R.string.unlock_password_error_short)
     val wrongError = stringResource(R.string.unlock_password_error_wrong)
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = stringResource(
-                    if (isChange) {
-                        R.string.unlock_change_password_title
-                    } else {
-                        R.string.unlock_set_password_title
-                    },
-                ),
-                style = MaterialTheme.typography.headlineSmall,
-            )
+    PickerDialog(
+        title = stringResource(
+            if (isChange) {
+                R.string.unlock_change_password_title
+            } else {
+                R.string.unlock_set_password_title
+            },
+        ),
+        onDismiss = onDismiss,
+        confirmLabel = stringResource(R.string.common_save),
+        onConfirm = {
+            error = when {
+                isChange && !verify(current) -> wrongError
+                next.length < MIN_PASSWORD_LENGTH -> shortError
+                else -> null
+            }
+            if (error == null) onSubmit(next)
         },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (isChange) {
-                    OutlinedTextField(
-                        value = current,
-                        onValueChange = {
-                            current = it
-                            error = null
-                        },
-                        label = { Text(stringResource(R.string.unlock_current_password)) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Password,
-                            imeAction = ImeAction.Next,
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (isChange) {
                 OutlinedTextField(
-                    value = next,
+                    value = current,
                     onValueChange = {
-                        next = it
+                        current = it
                         error = null
                     },
-                    label = { Text(stringResource(R.string.unlock_new_password)) },
+                    label = { Text(stringResource(R.string.unlock_current_password)) },
                     singleLine = true,
-                    isError = error != null,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password,
-                        imeAction = ImeAction.Done,
+                        imeAction = ImeAction.Next,
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                error?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    error = when {
-                        isChange && !verify(current) -> wrongError
-                        next.length < MIN_PASSWORD_LENGTH -> shortError
-                        else -> null
-                    }
-                    if (error == null) onSubmit(next)
+            OutlinedTextField(
+                value = next,
+                onValueChange = {
+                    next = it
+                    error = null
                 },
-            ) { Text(stringResource(R.string.common_save)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
-        },
-        shape = RoundedCornerShape(HiNotesCorners.GroupOuter),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    )
+                label = { Text(stringResource(R.string.unlock_new_password)) },
+                singleLine = true,
+                isError = error != null,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password,
+                    imeAction = ImeAction.Done,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            error?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+    }
 }

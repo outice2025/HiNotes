@@ -20,6 +20,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -30,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -41,7 +43,8 @@ import com.hiapps.hinotes.R
 import com.hiapps.hinotes.ui.theme.HiNotesCorners
 
 /**
- * The frame both single-choice pickers share: the language list and the accent colour list.
+ * The frame the settings pickers and option dialogs share: the language list, the accent colour
+ * list, the font panel and the one-button message.
  *
  * The reference the design asks for is a tall, nearly-screen-wide card with the title in its top
  * left corner, a scrolling column of radio rows, and one 取消 button in the bottom right. Measured
@@ -53,7 +56,8 @@ import com.hiapps.hinotes.ui.theme.HiNotesCorners
  * - an option row is 48dp tall (measured 48.8dp) with 16dp at each side, a 20dp radio button whose
  *   Material touch target makes the circle's centre land 40dp from the card's start, and a
  *   [bodyLarge] name about 12dp after that target;
- * - 取消 is one text button at the end, 24dp from the end and 16dp from the bottom.
+ * - the action is one text button at the end, 24dp from the end and 16dp from the bottom: 取消 for
+ *   the pickers, 确定 for the panels that apply an edit.
  *
  * The card is as tall as its rows and never taller than the screen: past that the list scrolls, so
  * a long accent list stays on one screen while a three-item language list does not leave a hollow
@@ -64,6 +68,10 @@ import com.hiapps.hinotes.ui.theme.HiNotesCorners
 internal fun PickerDialog(
     title: String,
     onDismiss: () -> Unit,
+    confirmLabel: String? = null,
+    onConfirm: (() -> Unit)? = null,
+    dismissLabel: String? = null,
+    confirmColor: Color? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // The content below fills the dialog window so the card can keep the reference's edge margins.
@@ -135,8 +143,20 @@ internal fun PickerDialog(
                             ),
                         horizontalArrangement = Arrangement.End,
                     ) {
-                        TextButton(onClick = onDismiss) {
-                            Text(stringResource(R.string.common_cancel))
+                        if (onConfirm == null) {
+                            TextButton(onClick = onDismiss) {
+                                Text(confirmLabel ?: stringResource(R.string.common_cancel))
+                            }
+                        } else {
+                            TextButton(onClick = onDismiss) {
+                                Text(dismissLabel ?: stringResource(R.string.common_cancel))
+                            }
+                            TextButton(onClick = onConfirm) {
+                                Text(
+                                    text = confirmLabel ?: stringResource(R.string.common_ok),
+                                    color = confirmColor ?: LocalContentColor.current,
+                                )
+                            }
                         }
                     }
                 }

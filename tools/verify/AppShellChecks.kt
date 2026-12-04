@@ -134,6 +134,13 @@ object AppShellChecks {
             "only the title was replaced; the hint is still the way to the first note",
         )
         check(
+            "a short window gets the smaller empty state",
+            home.contains("LocalConfiguration.current.screenHeightDp < CompactHeightDp") &&
+                home.contains("EmptyIllustrationCompactSize") &&
+                home.contains("EmptyStateCompactBottomInset"),
+            "a landscape window is shorter than the portrait picture and its inset",
+        )
+        check(
             "the empty page fades in rather than snapping on",
             home.contains("MutableTransitionState(emptyPageShown)") &&
                 home.contains("visibleState = emptyState") &&
@@ -181,19 +188,19 @@ object AppShellChecks {
 
         val gradle = code("app/build.gradle.kts")
         check(
-            "the test package is version 1.1.8",
-            gradle.contains("val appVersionName = \"1.1.8\""),
+            "the test package is version 1.1.9",
+            gradle.contains("val appVersionName = \"1.1.9\""),
             "the checks below were revised for this release",
         )
         check(
-            "the test package is versionCode 29",
-            gradle.contains("val appVersionCode = 29"),
+            "the test package is versionCode 30",
+            gradle.contains("val appVersionCode = 30"),
             "a package with the same code cannot replace the one testers installed",
         )
         check(
             "the package is the release build",
             gradle.contains("val appBuildChannel = \"Release\""),
-            "the About screen must say Release on the published build",
+            "the About screen must say Release on a published build",
         )
         check(
             "the values are the ones the build stamps",
@@ -264,6 +271,12 @@ object AppShellChecks {
                 language.contains("PickerDialog(") && language.contains("onDismiss = onDismiss"),
             "a picker outside the frame would have neither the outside tap nor the card's swallow",
         )
+        check(
+            "the settings option dialogs use the same frame",
+            code("$SOURCE/ui/components/FontSettingsDialog.kt").contains("PickerDialog(") &&
+                code("$SOURCE/ui/components/SettingsDialogs.kt").contains("PickerDialog("),
+            "a settings dialog on Material's narrow default would not match the pickers",
+        )
     }
 
     /**
@@ -283,10 +296,13 @@ object AppShellChecks {
             "the heading is placed from this height, so it cannot be a literal",
         )
         check(
-            "the bar sits a few dp below the frame's top edge",
+            "the bar's colour covers the strip above its buttons",
             scaffold.contains("private val BarDrop = 4.dp") &&
-                scaffold.contains(".offset(y = BarDrop)"),
-            "a settings header flush against the status bar reads as part of it",
+                scaffold.contains("height(BarHeight + BarDrop)") &&
+                scaffold.contains("background(color = color.copy(alpha = barAlpha))") &&
+                scaffold.contains(".offset(y = BarDrop)") &&
+                scaffold.indexOf("BarHeight + BarDrop") < scaffold.indexOf(".offset(y = BarDrop)"),
+            "a colour that starts at the offset row leaves a strip the scrolling heading shows through",
         )
         check(
             "the heading starts 28dp under the bar, which sits at the drop",

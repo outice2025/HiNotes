@@ -16,14 +16,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -147,39 +145,23 @@ fun ConfirmDialog(
     style: ConfirmStyle = ConfirmStyle.Destructive,
 ) {
     val accent = style == ConfirmStyle.Accent
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title, style = MaterialTheme.typography.headlineSmall) },
-        text = { Text(message, style = MaterialTheme.typography.bodyMedium) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(
-                    text = confirmLabel,
-                    color = if (accent) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.error
-                    },
-                )
-            }
-        },
-        dismissButton = {
-            // The destructive style leaves the label on the button's own colour; the accent style
-            // gives both buttons the palette's colour.
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = dismissLabel,
-                    color = if (accent) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        LocalContentColor.current
-                    },
-                )
-            }
-        },
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(HiNotesCorners.GroupOuter),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    )
+    // The same frame as the settings pickers, so a confirmation does not change width or corner
+    // radius halfway through a flow. Destructive actions keep the error colour on the confirm
+    // label; a question keeps the palette accent.
+    PickerDialog(
+        title = title,
+        onDismiss = onDismiss,
+        confirmLabel = confirmLabel,
+        dismissLabel = dismissLabel,
+        onConfirm = onConfirm,
+        confirmColor = if (accent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+    ) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        )
+    }
 }
 
 /**
