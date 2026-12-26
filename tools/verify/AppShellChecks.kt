@@ -159,6 +159,13 @@ object AppShellChecks {
             home.contains("R.string.home_empty_search"),
             "the picture is for an empty list, not for a search that found nothing",
         )
+        check(
+            "the empty picture fades out in place under the keyboard",
+            home.contains("val imeVisible = WindowInsets.ime.getBottom(density) > 0") &&
+                home.contains("emptyState.targetState = !hasQuery && !imeVisible") &&
+                home.split(".imePadding()").size == 2,
+            "the keyboard must hide the picture by fading it, not push it up with the list",
+        )
 
         val fill = code("app/src/main/res/drawable/home_empty_fill.xml")
         check(
@@ -188,13 +195,13 @@ object AppShellChecks {
 
         val gradle = code("app/build.gradle.kts")
         check(
-            "the test package is version 1.1.9",
-            gradle.contains("val appVersionName = \"1.1.9\""),
+            "the test package is version 1.2.0",
+            gradle.contains("val appVersionName = \"1.2.0\""),
             "the checks below were revised for this release",
         )
         check(
-            "the test package is versionCode 30",
-            gradle.contains("val appVersionCode = 30"),
+            "the test package is versionCode 31",
+            gradle.contains("val appVersionCode = 31"),
             "a package with the same code cannot replace the one testers installed",
         )
         check(
@@ -496,11 +503,12 @@ object AppShellChecks {
         // The new signals add no reason for the platform to keep or start the process.
         val manifest = xml(MANIFEST)
         check(
-            "the new signals ask for no permission",
+            "only the two biometric permissions are requested",
             Regex("<uses-permission").findAll(manifest).count() == 2 &&
                 manifest.contains("android.permission.USE_BIOMETRIC") &&
-                manifest.contains("android.permission.USE_FINGERPRINT"),
-            "a wallpaper repaint justifies no new permission",
+                manifest.contains("android.permission.USE_FINGERPRINT") &&
+                !manifest.contains("tools:node=\"remove\""),
+            "the Android 6 fingerprint fallback needs USE_FINGERPRINT declared, not stripped",
         )
         check(
             "the new signals add no manifest receiver",

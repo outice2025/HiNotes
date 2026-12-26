@@ -1,6 +1,7 @@
 package com.hiapps.hinotes.data
 
 import android.content.Context
+import android.os.Build
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
@@ -22,10 +23,34 @@ object Biometrics {
     /** The authenticator class the face-unlock switch asks for. */
     private const val AUTHENTICATORS = BiometricManager.Authenticators.BIOMETRIC_WEAK
 
-    /** True when the device can perform a biometric authentication. */
+    /**
+     * True when the device can perform a biometric authentication.
+     *
+     * Before Android 10 the platform BiometricPrompt still runs a fingerprint prompt, but
+     * BiometricManager's compatibility path delegates to core's FingerprintManagerCompat, whose
+     * implementation is empty in core 1.19.1 and reports no hardware. Probe the platform
+     * fingerprint service directly on API 23-28 so the switch is not disabled on Android 6-9.
+     * FingerprintManager is no longer in the compile SDK, so the probe goes through its public
+     * service methods by name.
+     */
     fun isAvailable(context: Context): Boolean =
-        BiometricManager.from(context).canAuthenticate(AUTHENTICATORS) ==
-            BiometricManager.BIOMETRIC_SUCCESS
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            BiometricManager.from(context).canAuthenticate(AUTHENTICATORS) ==
+                BiometricManager.BIOMETRIC_SUCCESS
+        } else {
+            fingerprintAvailable(context)
+        }
+
+    private fun fingerprintAvailable(context: Context): Boolean {
+        val service = context.getSystemService("fingerprint") ?: return false
+        return try {
+            val detected = service.javaClass.getMethod("isHardwareDetected").invoke(service) as? Boolean
+            val enrolled = service.javaClass.getMethod("hasEnrolledFingerprints").invoke(service) as? Boolean
+            detected == true && enrolled == true
+        } catch (_: Throwable) {
+            false
+        }
+    }
 
     /**
      * Shows the system biometric prompt.

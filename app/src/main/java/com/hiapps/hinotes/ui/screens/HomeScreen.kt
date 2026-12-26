@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
@@ -40,6 +41,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,11 +54,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hiapps.hinotes.R
 import com.hiapps.hinotes.data.HomeLayout
@@ -150,6 +158,8 @@ private val RunLabelGap = 4.dp
  * @param onCreateNote opens the editor for a brand-new note.
  * @param onOpenNote opens the editor for an existing note.
  * @param onOpenSettings opens the settings screen.
+ * @param searchFocusEnabled whether the search field may take focus; the host turns this off while
+ *   a return is moving so the field cannot inherit the editor's text focus.
  */
 @Composable
 fun HomeScreen(
@@ -157,6 +167,7 @@ fun HomeScreen(
     onCreateNote: () -> Unit,
     onOpenNote: (String) -> Unit,
     onOpenSettings: () -> Unit,
+    searchFocusEnabled: Boolean = true,
 ) {
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
@@ -166,8 +177,33 @@ fun HomeScreen(
 
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val snackbarHostState = remember { SnackbarHostState() }
     var sortMenuOpen by remember { mutableStateOf(false) }
+
+    // A page that comes back from the editor must not inherit text focus or a live IME. The
+    // transition can restore focus before this composition settles, so drop it again here as a
+    // backstop; the navigation return itself clears it before the pop as well.
+    LaunchedEffect(Unit) {
+        focusManager.clearFocus(force = true)
+        keyboardController?.hide()
+    }
+
+    // The first composition above does not run again when the editor is popped, and a focus
+    // restoration can arrive after the navigation return. Drop it again whenever this page
+    // resumes, so a return never leaves the search field focused with the IME raised.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                focusManager.clearFocus(force = true)
+                keyboardController?.hide()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // Off until asked for: a card body that scrolls on its own would swallow the drag meant for
     // the page, so the list scrolls first and only this switch hands the body its own scrolling.
@@ -178,6 +214,8 @@ fun HomeScreen(
     val untitled = stringResource(R.string.home_untitled)
     val lockedLabel = stringResource(R.string.home_locked_badge)
     val hasQuery = query.isNotBlank()
+    val density = LocalDensity.current
+    val imeVisible = WindowInsets.ime.getBottom(density) > 0
     val selecting = selectedIds.isNotEmpty()
     val gridLayout = settings.homeLayout == HomeLayout.Grid
 
@@ -364,9 +402,6 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                // While the keyboard is up it covers the lower part of the window, so the list is
-                // given the height that is left rather than scrolling underneath the keys.
-                .imePadding(),
         ) {
             Box(Modifier.padding(horizontal = HomeGutter, vertical = 12.dp)) {
                 HomeSearchBar(
@@ -395,6 +430,7 @@ fun HomeScreen(
                     },
                     onClear = { viewModel.setQuery("") },
                     clearContentDescription = stringResource(R.string.home_clear_search),
+                    focusEnabled = searchFocusEnabled,
                     // The mode controls share one rate, so the button's glyph changes at the
                     // speed the controls around it arrive.
                     actionFadeMillis = HomeFadeMillis,
@@ -426,7 +462,10 @@ fun HomeScreen(
                     // from the state the page was in before it was left, so a return from the
                     // editor does not replay the fade for a list that never changed.
                     val emptyState = remember { MutableTransitionState(emptyPageShown) }
-                    emptyState.targetState = !hasQuery
+                    // The keyboard belongs to the search field, so the picture fades out in place
+                    // rather than being pushed up with the list; closing the keyboard fades it back
+                    // in at the same spot.
+                    emptyState.targetState = !hasQuery && !imeVisible
                     LaunchedEffect(emptyState.currentState, emptyState.targetState) {
                         if (emptyState.currentState == emptyState.targetState) {
                             emptyPageShown = emptyState.currentState
@@ -652,7 +691,11 @@ fun HomeScreen(
 
                 LazyVerticalStaggeredGrid(
                     columns = StaggeredGridCells.Fixed(if (gridLayout) 2 else 1),
-                    modifier = Modifier.fillMaxSize(),
+                    // Only the list gives way to the keyboard; the empty page keeps its full frame
+                    // so its picture can fade in place.
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .imePadding(),
                     contentPadding = PaddingValues(
                         start = HomeGutter,
                         end = HomeGutter,

@@ -22,10 +22,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -51,6 +58,8 @@ import com.hiapps.hinotes.ui.icons.Symbols
  * @param onActionClick what the button does.
  * @param actionFadeMillis how long the glyph takes to fade between two meanings; the caller shares
  *   this rate with the page's other fades.
+ * @param focusEnabled whether the field may take focus; the home screen turns this off while a
+ *   return is moving so the field cannot inherit the editor's text focus.
  */
 @Composable
 fun HomeSearchBar(
@@ -65,14 +74,29 @@ fun HomeSearchBar(
     modifier: Modifier = Modifier,
     onClear: (() -> Unit)? = null,
     clearContentDescription: String? = null,
+    focusEnabled: Boolean = true,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val textStyle = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurface)
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    // Android 6 can hand the first focusable field focus when the window opens. Focus is only
+    // legitimate here after a pointer touched the bar; anything else is cleared as soon as it
+    // lands, before the IME can stay up over the home page.
+    val userTouched = remember { mutableStateOf(false) }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(SearchFieldHeight),
+            .height(SearchFieldHeight)
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.changes.any { it.pressed }) userTouched.value = true
+                    }
+                }
+            },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Surface(
@@ -113,7 +137,19 @@ fun HomeSearchBar(
                     BasicTextField(
                         value = query,
                         onValueChange = onQueryChange,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusProperties { canFocus = focusEnabled }
+                            .onFocusChanged { state ->
+                                if (state.isFocused) {
+                                    if (!userTouched.value) {
+                                        focusManager.clearFocus(force = true)
+                                        keyboardController?.hide()
+                                    }
+                                } else {
+                                    userTouched.value = false
+                                }
+                            },
                         textStyle = textStyle,
                         singleLine = true,
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),

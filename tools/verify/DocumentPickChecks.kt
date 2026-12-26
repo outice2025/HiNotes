@@ -129,56 +129,133 @@ object DocumentPickChecks {
     /**
      * The screen transition.
      *
-     * Material Shared Axis X: both pages travel 30dp in the same direction on one 440ms clock,
-     * while the leaving page fades out over the first 35% and the arriving page fades in over the
-     * remaining 65%. A return is that same pair mirrored. The four transitions must also keep
-     * sharing one spec, because a page that moved on a spec of its own would visibly outrun the
-     * page it is paired with.
+     * The pages move on the `ui.transition` package: Material 3 Shared Axis (30 dp of travel on one
+     * 440 ms emphasized curve) with a Fade Through handoff, in which the leaving page fades out
+     * over 154 ms and the arriving page fades in over the following 286 ms. A return is that same
+     * pair mirrored. The package owns the timings and the direction signs; the nav host feeds it
+     * the signed 30 dp axis distance, takes the forward pair for a push and the mirrored pair for a
+     * pop, keeps the opaque surface behind the handoff, and arms its guard on all four transitions.
+     *
+     * The app-local spec this replaced must stay gone: a second set of durations or a second slide
+     * would let the push and the pop drift apart again.
      */
     private fun transitions() {
         println("screen transitions")
 
         val app = code("app/src/main/java/com/hiapps/hinotes/ui/HiNotesApp.kt")
+        val transition = code(
+            "app/src/main/java/com/hiapps/hinotes/ui/transition/SharedAxisTransition.kt",
+        )
 
-        check("there is one duration for every transition", app.contains("TRANSITION_MS = 440"))
-        check("the shared axis travels 30dp", app.contains("SharedAxisDistance = 30.dp"))
-        check("the fade changes hands at 35%", app.contains("FADE_THROUGH_THRESHOLD = 0.35f"))
         check(
-            "a transition never invents a duration of its own",
-            app.contains("durationMillis = TRANSITION_MS"),
+            "the transition package is the app's own",
+            transition.contains("package com.hiapps.hinotes.ui.transition"),
         )
         check(
-            "both directions share the one slide spec",
-            Regex("animationSpec = SharedAxisSlide").findAll(app).count() == 2,
-            "a second spec would let the two directions drift apart",
+            "the shared axis travels 30 dp on the 440 ms emphasized curve",
+            transition.contains("TransitionMillis: Int = 440") &&
+                transition.contains("val Distance: Dp = 30.dp") &&
+                transition.contains("CubicBezierEasing(0.2f, 0f, 0f, 1f)"),
         )
         check(
-            "the shared spec is the emphasized curve",
-            app.contains("CubicBezierEasing(0.2f, 0f, 0f, 1f)"),
+            "the one slide spec uses the emphasized curve on the shared clock",
+            transition.contains("tween(TransitionMillis, easing = EmphasizedEasing)"),
         )
         check(
-            "the arriving page fades in after the threshold",
-            app.contains("fadeIn(animationSpec = FadeThroughIn)"),
+            "the fade hands over at 154 ms and finishes with the slide",
+            transition.contains("FadeOutMillis: Int = 154") &&
+                transition.contains("FadeInMillis: Int = 286") &&
+                transition.contains("tween(FadeOutMillis, easing = LinearEasing)") &&
+                transition.contains(
+                    "tween(FadeInMillis, delayMillis = FadeOutMillis, easing = LinearEasing)",
+                ),
         )
         check(
-            "the leaving page fades out before it",
-            app.contains("fadeOut(animationSpec = FadeThroughOut)"),
+            "forward enters from the end edge and exits the other way",
+            transition.contains("val shift = if (forward) distancePx else -distancePx") &&
+                transition.contains("slideInHorizontally(SharedAxisDefaults.Slide) { shift }") &&
+                transition.contains("slideOutHorizontally(SharedAxisDefaults.Slide) { -shift }"),
         )
         check(
-            "the fade is a straight threshold-to-threshold ramp",
-            Regex("easing = LinearEasing").findAll(app).count() == 2,
-            "only the travel should use the emphasized curve",
+            "a target at the current depth or deeper counts as forward",
+            transition.contains("forward = depth(targetState) >= depth(initialState)"),
         )
         check(
-            "the fade-in waits for the threshold",
-            app.contains("delayMillis = (TRANSITION_MS * FADE_THROUGH_THRESHOLD).toInt()"),
+            "the package's container keeps an opaque surface behind the handoff",
+            transition.contains("backgroundColor: Color = MaterialTheme.colorScheme.surface") &&
+                transition.contains(".background(backgroundColor)"),
         )
         check(
-            "the four transitions mirror each other",
-            app.contains("sharedAxisEnter(axisDistance)") &&
-                app.contains("sharedAxisExit(-axisDistance)") &&
-                app.contains("sharedAxisEnter(-axisDistance)") &&
-                app.contains("sharedAxisExit(axisDistance)"),
+            "the app takes its transition from the package",
+            app.contains("import com.hiapps.hinotes.ui.transition.SharedAxisDefaults") &&
+                app.contains("import com.hiapps.hinotes.ui.transition.sharedAxisTransition"),
+        )
+
+        // The four NavHost lambdas, each read from its header to its closing `},`. A missing header
+        // reads as empty, so it fails the checks below instead of borrowing a neighbour's body.
+        fun body(name: String): String {
+            val header = "$name = {"
+            if (!app.contains(header)) return ""
+            return app.substringAfter(header).substringBefore("},")
+        }
+
+        val enter = body("enterTransition")
+        val exit = body("exitTransition")
+        val popEnter = body("popEnterTransition")
+        val popExit = body("popExitTransition")
+
+        check(
+            "a push enters from the end edge and leaves toward the start edge",
+            enter.contains(
+                "sharedAxisTransition(forward = true, distancePx = axisDistance).targetContentEnter",
+            ) && exit.contains(
+                "sharedAxisTransition(forward = true, distancePx = axisDistance).initialContentExit",
+            ),
+            "forward = enter right / exit left",
+        )
+        check(
+            "a pop mirrors that pair",
+            popEnter.contains(
+                "sharedAxisTransition(forward = false, distancePx = axisDistance).targetContentEnter",
+            ) && popExit.contains(
+                "sharedAxisTransition(forward = false, distancePx = axisDistance).initialContentExit",
+            ),
+            "pop = enter left / exit right",
+        )
+        check(
+            "the axis follows the layout direction",
+            app.contains("LayoutDirection.Rtl") &&
+                app.contains("SharedAxisDefaults.Distance.roundToPx()") &&
+                app.contains("if (layoutDirection == LayoutDirection.Rtl) -distance else distance"),
+        )
+        check(
+            "the nav host keeps the theme surface behind the handoff",
+            app.contains("background(MaterialTheme.colorScheme.surface)"),
+        )
+        check(
+            "every one of the four transitions arms the guard",
+            listOf(enter, exit, popEnter, popExit).all { it.contains("armGuard()") },
+        )
+        check(
+            "the guard runs on the package's transition clock",
+            app.contains("delay(SharedAxisDefaults.TransitionMillis.toLong() + SETTLE_MS)"),
+        )
+        check(
+            "the old transition code is gone from the app",
+            listOf(
+                "TRANSITION_MS",
+                "SharedAxisDistance",
+                "FADE_THROUGH_THRESHOLD",
+                "EmphasizedEasing",
+                "SharedAxisSlide",
+                "FadeThroughOut",
+                "FadeThroughIn",
+                "sharedAxisEnter",
+                "sharedAxisExit",
+            ).none { app.contains(it) } &&
+                !app.contains("CubicBezierEasing") &&
+                !app.contains("LinearEasing"),
+            "a second spec in the app would let the push and the pop drift apart",
         )
         check(
             "no page sweeps the full width",

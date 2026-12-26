@@ -31,13 +31,12 @@ import com.hiapps.hinotes.ui.theme.HiNotesCorners
 /**
  * Row metrics, all taken from the style reference the settings list was revised to.
  *
- * The vertical padding is the one exception, and it is deliberate: 1.0.4's 16dp made a row with a
- * one-line supporting text 76dp tall, and the list keeps the height it has now, which is 86dp for
- * that same row. 23dp of padding around a `titleMedium` headline and a `bodySmall` supporting
- * line comes to exactly 86dp, and a row with no supporting text still rests on [RowMinHeight]
- * as it did before.
+ * A row is at least [RowMinHeight] (112dp) tall: 23dp of vertical padding around a `titleMedium`
+ * headline and a `bodySmall` supporting line sits comfortably inside that minimum, and a row whose
+ * text needs more room grows past it rather than being clipped. A row with no supporting text
+ * rests on the same minimum.
  */
-private val RowMinHeight = 76.dp
+private val RowMinHeight = 112.dp
 private val RowSidePadding = 16.dp
 private val RowVerticalPadding = 23.dp
 private val RowIconGap = 16.dp
@@ -67,9 +66,9 @@ private fun groupedRowShape(isFirst: Boolean, isLast: Boolean): Shape {
  *
  * Measured against the style reference the list was revised to: a bare 24dp glyph on the left -
  * no badge behind it - a `titleMedium` headline, a `bodySmall` supporting line, and a row that is
- * as tall as its own text rather than pinned to a fixed height, so a two-line row lands near
- * 86dp and a three-line one near 110dp instead of everything being squeezed into 72dp. The glyph
- * is vertically centred on the row, which is where the reference puts it.
+ * at least [RowMinHeight] tall rather than pinned to a fixed height, so a row with more text than
+ * fits the minimum has room to grow. The glyph is vertically centred on the row, which is where
+ * the reference puts it.
  *
  * @param isFirst whether this row starts its group (rounded top corners).
  * @param isLast whether this row ends its group (rounded bottom corners).

@@ -14,14 +14,11 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
     <!--
-      androidx.biometric declares USE_FINGERPRINT in its own manifest for the API 23-27 fallback
-      path, so it reaches the merged manifest without being asked for here. The app offers a
-      biometric prompt rather than a fingerprint switch, so the declaration is removed again
-      instead of shipping as a permission the app itself never names.
+      Android 6-9 (API 23-28) reaches the biometric prompt through the fingerprint permission,
+      which is a normal permission; Android 10+ uses USE_BIOMETRIC above. Both stay declared so
+      the prompt runs on the app's oldest supported platform.
     -->
-    <uses-permission
-        android:name="android.permission.USE_FINGERPRINT"
-        tools:node="remove" />
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" />
 
     <application
         android:name=".HiNotesApplication"

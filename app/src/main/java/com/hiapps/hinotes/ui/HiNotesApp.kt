@@ -1,15 +1,6 @@
 package com.hiapps.hinotes.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -22,10 +13,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -40,6 +31,8 @@ import com.hiapps.hinotes.ui.screens.HomeScreen
 import com.hiapps.hinotes.ui.screens.SettingsScreen
 import com.hiapps.hinotes.ui.screens.UnlockScreen
 import com.hiapps.hinotes.ui.screens.WidgetSettingsScreen
+import com.hiapps.hinotes.ui.transition.SharedAxisDefaults
+import com.hiapps.hinotes.ui.transition.sharedAxisTransition
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -64,9 +57,6 @@ object Routes {
     fun editor(noteId: String) = "editor/$noteId"
 }
 
-/** The one page transition. A page always moves on this clock, in either direction. */
-private const val TRANSITION_MS = 440
-
 /**
  * Room left after a transition before its guard lets go.
  *
@@ -85,68 +75,13 @@ private const val SETTLE_MS = 32
  */
 private const val GUARD_FALLBACK_MS = 2_000L
 
-/** How far each page travels along the shared axis while the other replaces it. */
-private val SharedAxisDistance = 30.dp
-
-/** Material's fade-through point: the leaving page is gone, the arriving one has not started. */
-private const val FADE_THROUGH_THRESHOLD = 0.35f
-
-/** Material's emphasized easing, the curve Shared Axis X uses. */
-private val EmphasizedEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-
-/**
- * The single animation spec all four transitions share.
- *
- * One spec is what keeps a return from ever looking quicker than the push it mirrors: a page that
- * moved on a different curve or a different length would visibly outrun the one it is paired with.
- */
-private val SharedAxisSlide =
-    tween<IntOffset>(durationMillis = TRANSITION_MS, easing = EmphasizedEasing)
-
-/**
- * The two halves of Material's fade-through, both measured on [TRANSITION_MS].
- *
- * The leaving page is opaque only for the first 35% of the movement; the arriving page stays
- * invisible for that same 35% and fades in over the rest. That is what lets the two pages trade
- * places without ever reading as one doubled image, even though their paths overlap.
- *
- * The alpha ramp is linear: only the travel uses the emphasized curve, while the fade is the
- * straight threshold-to-threshold ramp the reference provider draws.
- */
-private val FadeThroughOut = tween<Float>(
-    durationMillis = (TRANSITION_MS * FADE_THROUGH_THRESHOLD).toInt(),
-    easing = LinearEasing,
-)
-
-private val FadeThroughIn = tween<Float>(
-    durationMillis = (TRANSITION_MS * (1f - FADE_THROUGH_THRESHOLD)).toInt(),
-    delayMillis = (TRANSITION_MS * FADE_THROUGH_THRESHOLD).toInt(),
-    easing = LinearEasing,
-)
-
-/**
- * A page arriving along the shared axis.
- *
- * Both pages move together: the arriving one starts [offsetPx] to the side and settles at its
- * resting place, while the page it replaces travels the same distance the other way. The distance
- * is small on purpose; the fade is what carries the page change, not a full-width sweep.
- */
-private fun sharedAxisEnter(offsetPx: Int): EnterTransition =
-    slideInHorizontally(animationSpec = SharedAxisSlide, initialOffsetX = { offsetPx }) +
-        fadeIn(animationSpec = FadeThroughIn)
-
-/** A page leaving along the same axis, in the direction opposite to the page arriving. */
-private fun sharedAxisExit(offsetPx: Int): ExitTransition =
-    slideOutHorizontally(animationSpec = SharedAxisSlide, targetOffsetX = { offsetPx }) +
-        fadeOut(animationSpec = FadeThroughOut)
-
 /**
  * The app's navigation host.
  *
  * Every way out of a page - the back buttons drawn in the headers, the system's back button and the
  * system's back gesture, and the editor's own way out - ends at one place, [NavHostController.popBackStack]
- * through the guarded `back` below, so all of them play this same [popEnter]/[popExit] pair: there
- * is no second animation path that could look different.
+ * through the guarded `back` below, so all of them play this same pop pair: there is no second
+ * animation path that could look different.
  *
  * The system's back is taken here rather than left to the host, because a predictive back gesture
  * would otherwise seek the pop with the finger's own progress and then animate only the fraction of
@@ -179,6 +114,8 @@ fun HiNotesApp(
 
     val guardScope = rememberCoroutineScope()
     val guardJob = remember { arrayOfNulls<Job>(1) }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     /**
      * Arms the guard for the movement that is starting.
@@ -193,7 +130,7 @@ fun HiNotesApp(
     val armGuard = {
         guardJob[0]?.cancel()
         guardJob[0] = guardScope.launch {
-            delay(TRANSITION_MS.toLong() + SETTLE_MS)
+            delay(SharedAxisDefaults.TransitionMillis.toLong() + SETTLE_MS)
             pushing = false
             popping = false
         }
@@ -229,6 +166,11 @@ fun HiNotesApp(
             // Nothing underneath: the system's back closes the app from the first page.
             navController.previousBackStackEntry != null -> {
                 popping = true
+                // Leaving a page ends its text editing: without dropping focus and the IME here,
+                // the window can hand focus to the home search field as the editor is removed and
+                // pop the keyboard back up over the list.
+                focusManager.clearFocus(force = true)
+                keyboardController?.hide()
                 navController.popBackStack()
             }
             else -> Unit
@@ -283,10 +225,12 @@ fun HiNotesApp(
     }
 
     // The axis points the way the language reads: toward the end edge on the way in, toward the
-    // start edge on the way out. Compose's slide offsets are absolute, so the sign is decided here.
+    // start edge on the way out. Compose's slide offsets are absolute, so the sign is decided here;
+    // `sharedAxisTransition` then moves the arriving page by this signed distance and the leaving
+    // page by its opposite.
     val layoutDirection = LocalLayoutDirection.current
     val axisDistance = with(LocalDensity.current) {
-        val distance = SharedAxisDistance.roundToPx()
+        val distance = SharedAxisDefaults.Distance.roundToPx()
         if (layoutDirection == LayoutDirection.Rtl) -distance else distance
     }
 
@@ -299,24 +243,29 @@ fun HiNotesApp(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface),
+        // A push plays the forward pair: the arriving page comes in from the end edge while the
+        // leaving page goes out toward the start edge. A pop is that pair mirrored. The package's
+        // `sharedAxisTransition` owns the direction signs, so each lambda only picks which half of
+        // the pair it takes.
+        //
         // Every movement announces itself here, which is where its guard starts and ends - not
         // when the page change reaches the composition, because the arrival can be slower than
         // the guard.
         enterTransition = {
             armGuard()
-            sharedAxisEnter(axisDistance)
+            sharedAxisTransition(forward = true, distancePx = axisDistance).targetContentEnter
         },
         exitTransition = {
             armGuard()
-            sharedAxisExit(-axisDistance)
+            sharedAxisTransition(forward = true, distancePx = axisDistance).initialContentExit
         },
         popEnterTransition = {
             armGuard()
-            sharedAxisEnter(-axisDistance)
+            sharedAxisTransition(forward = false, distancePx = axisDistance).targetContentEnter
         },
         popExitTransition = {
             armGuard()
-            sharedAxisExit(axisDistance)
+            sharedAxisTransition(forward = false, distancePx = axisDistance).initialContentExit
         },
     ) {
         composable(Routes.HOME) {
@@ -336,6 +285,9 @@ fun HiNotesApp(
                     push(Routes.editor(id))
                 },
                 onOpenSettings = { push(Routes.SETTINGS) },
+                // A return is still moving while [popping] is set; keeping the field unfocusable
+                // until it lands stops the window from handing it the editor's text focus.
+                searchFocusEnabled = !popping,
             )
         }
 
@@ -394,6 +346,12 @@ fun HiNotesApp(
     // The editor answers its own press while it is on screen, and the first page keeps the
     // system's back, which is what closes the app from the list.
     val route = currentEntry?.destination?.route
+    LaunchedEffect(popping, route) {
+        if (!popping && route == Routes.HOME) {
+            focusManager.clearFocus(force = true)
+            keyboardController?.hide()
+        }
+    }
     BackHandler(enabled = popping || (route != null && route != Routes.HOME && route != Routes.EDITOR)) {
         back()
     }

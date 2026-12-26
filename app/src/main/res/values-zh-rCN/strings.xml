@@ -21,7 +21,7 @@
     <string name="editor_unpin">取消置顶</string>
     <string name="home_empty">无笔记</string>
     <string name="home_empty_search">没有匹配的笔记</string>
-    <string name="home_empty_hint">点击“创建笔记”写下第一条笔记</string>
+    <string name="home_empty_hint">点击\"创建笔记\"写下第一条笔记</string>
     <string name="home_create_note">创建笔记</string>
     <string name="home_note_count">%1$d 条笔记</string>
     <string name="home_unpinned">未置顶</string>
@@ -90,7 +90,7 @@
     <string name="appearance_dynamic">动态取色</string>
     <string name="appearance_dynamic_support">从壁纸取色并应用</string>
     <string name="appearance_dark">深色模式</string>
-    <string name="appearance_dark_support">跟随系统深、浅色模式</string>
+    <string name="appearance_dark_support">使用深色主题</string>
     <string name="appearance_oled">AMOLED 深色</string>
     <string name="appearance_oled_support">深色模式下背景纯黑</string>
     <string name="appearance_color">颜色</string>

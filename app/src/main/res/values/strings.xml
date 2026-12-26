@@ -21,7 +21,7 @@
     <string name="editor_unpin">Unpin</string>
     <string name="home_empty">No notes</string>
     <string name="home_empty_search">No matching notes</string>
-    <string name="home_empty_hint">Tap “Create Notes” to write your first note</string>
+    <string name="home_empty_hint">Tap \"Create Notes\" to write your first note</string>
     <string name="home_create_note">Create Notes</string>
     <string name="home_note_count">Notes: %1$d</string>
     <string name="home_unpinned">Not pinned</string>
@@ -90,7 +90,7 @@
     <string name="appearance_dynamic">Dynamic color</string>
     <string name="appearance_dynamic_support">Take colors from your wallpaper</string>
     <string name="appearance_dark">Dark mode</string>
-    <string name="appearance_dark_support">Follow the system dark or light mode</string>
+    <string name="appearance_dark_support">Use the dark theme</string>
     <string name="appearance_oled">AMOLED dark</string>
     <string name="appearance_oled_support">True black background in dark mode</string>
     <string name="appearance_color">Color</string>

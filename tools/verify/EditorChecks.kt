@@ -926,6 +926,22 @@ object EditorChecks {
                 Regex("tween\\(EmptyStateFadeMillis\\)").findAll(home).count() == 2,
             "the picture is the anchor of the empty page, not another control",
         )
+        val app = code("app/src/main/java/com/hiapps/hinotes/ui/HiNotesApp.kt")
+        check(
+            "the home search field cannot take focus while a return is moving",
+            app.contains("searchFocusEnabled = !popping") &&
+                home.contains("focusEnabled = searchFocusEnabled") &&
+                bar.contains("focusProperties { canFocus = focusEnabled }"),
+            "a returning editor can otherwise hand its text focus to the search field",
+        )
+        check(
+            "the home search field rejects focus nobody asked for",
+            bar.contains("onFocusChanged") &&
+                bar.contains("userTouched") &&
+                bar.contains("PointerEventPass.Initial") &&
+                bar.contains("clearFocus(force = true)"),
+            "Android 6 hands the first focusable field focus when the window opens",
+        )
         val card = code("app/src/main/java/com/hiapps/hinotes/ui/components/CommonComponents.kt")
         check(
             "a selected card is marked by its colour, not by a tick",

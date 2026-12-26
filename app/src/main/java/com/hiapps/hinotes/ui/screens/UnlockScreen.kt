@@ -2,10 +2,8 @@ package com.hiapps.hinotes.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
 
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +33,7 @@ import com.hiapps.hinotes.ui.components.ConfirmStyle
 import com.hiapps.hinotes.ui.components.SettingsRow
 import com.hiapps.hinotes.ui.components.SettingsScaffold
 import com.hiapps.hinotes.ui.components.SettingsSection
+import com.hiapps.hinotes.ui.components.SettingsSectionGap
 import com.hiapps.hinotes.ui.components.SwitchRow
 import com.hiapps.hinotes.ui.icons.Symbols
 import com.hiapps.hinotes.ui.components.PickerDialog
@@ -116,7 +115,7 @@ fun UnlockScreen(
             )
         }
 
-        Spacer(Modifier.height(16.dp))
+        SettingsSectionGap()
 
         if (hasPassword) {
             SettingsSection {

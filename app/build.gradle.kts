@@ -16,8 +16,8 @@ val keystoreProps = Properties().apply {
     }
 }
 
-val appVersionName = "1.1.9"
-val appVersionCode = 30
+val appVersionName = "1.2.0"
+val appVersionCode = 31
 
 // Which build this is: the About screen shows it next to the version number. Every build made
 // while a version is still being tested says "Debug"; the build that is published says "Release",
@@ -31,7 +31,7 @@ android {
 
     defaultConfig {
         applicationId = "com.hiapps.hinotes"
-        minSdk = 24
+        minSdk = 23
         targetSdk = 37
         versionCode = appVersionCode
         versionName = appVersionName
