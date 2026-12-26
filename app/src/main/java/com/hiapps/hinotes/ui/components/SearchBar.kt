@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -31,8 +32,6 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,25 +77,18 @@ fun HomeSearchBar(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val textStyle = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurface)
-    val focusManager = LocalFocusManager.current
-    val keyboardController = LocalSoftwareKeyboardController.current
-    // Android 6 can hand the first focusable field focus when the window opens. Focus is only
-    // legitimate here after a pointer touched the bar; anything else is cleared as soon as it
-    // lands, before the IME can stay up over the home page.
+    // Android 6 hands the first focusable field focus when the window opens. Clearing that focus
+    // from onFocusChanged makes the platform focus it again on the next traversal, which freezes the
+    // UI, so the field must stay unfocusable until a pointer has touched it instead.
     val userTouched = remember { mutableStateOf(false) }
+    LaunchedEffect(focusEnabled) {
+        if (!focusEnabled) userTouched.value = false
+    }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(SearchFieldHeight)
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        if (event.changes.any { it.pressed }) userTouched.value = true
-                    }
-                }
-            },
+            .height(SearchFieldHeight),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Surface(
@@ -122,7 +114,16 @@ fun HomeSearchBar(
                 Spacer(Modifier.width(12.dp))
 
                 Box(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    if (event.changes.any { it.pressed }) userTouched.value = true
+                                }
+                            }
+                        },
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     if (query.isEmpty()) {
@@ -139,16 +140,9 @@ fun HomeSearchBar(
                         onValueChange = onQueryChange,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .focusProperties { canFocus = focusEnabled }
+                            .focusProperties { canFocus = focusEnabled && userTouched.value }
                             .onFocusChanged { state ->
-                                if (state.isFocused) {
-                                    if (!userTouched.value) {
-                                        focusManager.clearFocus(force = true)
-                                        keyboardController?.hide()
-                                    }
-                                } else {
-                                    userTouched.value = false
-                                }
+                                if (!state.isFocused) userTouched.value = false
                             },
                         textStyle = textStyle,
                         singleLine = true,

@@ -931,15 +931,15 @@ object EditorChecks {
             "the home search field cannot take focus while a return is moving",
             app.contains("searchFocusEnabled = !popping") &&
                 home.contains("focusEnabled = searchFocusEnabled") &&
-                bar.contains("focusProperties { canFocus = focusEnabled }"),
+                bar.contains("canFocus = focusEnabled && userTouched.value"),
             "a returning editor can otherwise hand its text focus to the search field",
         )
         check(
             "the home search field rejects focus nobody asked for",
-            bar.contains("onFocusChanged") &&
-                bar.contains("userTouched") &&
+            bar.contains("focusProperties") &&
+                bar.contains("canFocus = focusEnabled && userTouched.value") &&
                 bar.contains("PointerEventPass.Initial") &&
-                bar.contains("clearFocus(force = true)"),
+                !bar.contains("clearFocus"),
             "Android 6 hands the first focusable field focus when the window opens",
         )
         val card = code("app/src/main/java/com/hiapps/hinotes/ui/components/CommonComponents.kt")
